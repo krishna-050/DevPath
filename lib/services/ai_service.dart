@@ -7,7 +7,10 @@ class AiService {
   static const String _workerUrl =
       'https://learning-path-ai.krishnac-personal.workers.dev/chat';
 
-  Future<String> sendMessage(String message) async {
+  Future<String> sendMessage({
+    required String message,
+    List<Map<String, String>>? history,
+  }) async {
     try {
       // Check whether the user is logged in.
       final user = FirebaseAuth.instance.currentUser;
@@ -23,7 +26,16 @@ class AiService {
         throw Exception('Unable to verify your account. Please login again.');
       }
 
-      // Send message to Cloudflare Worker.
+      // Payload supporting text and conversation context history
+      final Map<String, dynamic> payload = {
+        'message': message,
+      };
+
+      if (history != null && history.isNotEmpty) {
+        payload['history'] = history;
+      }
+
+      // Send request to Cloudflare Worker.
       final response = await http
           .post(
             Uri.parse(_workerUrl),
@@ -31,7 +43,7 @@ class AiService {
               'Content-Type': 'application/json',
               'Authorization': 'Bearer $idToken',
             },
-            body: jsonEncode({'message': message}),
+            body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 60));
 
@@ -50,7 +62,6 @@ class AiService {
   }
 
   void resetChat() {
-    // Worker currently handles each message independently.
-    // No local chat session needs resetting.
+    // Session state is managed by client history
   }
 }

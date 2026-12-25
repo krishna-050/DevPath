@@ -2,6 +2,7 @@ import 'package:dev_path/Widgets/app_snackbar.dart';
 import 'package:dev_path/app/theme/app_color.dart';
 import 'package:dev_path/controller/note_controller.dart';
 import 'package:dev_path/models/note_model.dart';
+import 'package:dev_path/services/note_export_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -196,6 +197,228 @@ class _MyNotesScreenState extends State<MyNotesScreen> {
     );
   }
 
+  void _showExportOptionsSheet({
+    required BuildContext context,
+    required NoteModel note,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = isDark ? const Color(0xFF172235) : AppColor.surface;
+    final textPrimaryColor = isDark ? Colors.white : AppColor.textPrimary;
+    final textSecondaryColor = isDark
+        ? const Color(0xFF94A3B8)
+        : AppColor.textSecondary;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: surfaceColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Export / Download Note',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimaryColor,
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close_rounded, color: textSecondaryColor),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Choose file format to export "${note.title}":',
+                style: TextStyle(fontSize: 13, color: textSecondaryColor),
+              ),
+              const SizedBox(height: 18),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.picture_as_pdf_rounded,
+                    color: Color(0xFFEF4444),
+                  ),
+                ),
+                title: Text(
+                  'Export as PDF Document',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: textPrimaryColor,
+                  ),
+                ),
+                subtitle: Text(
+                  'Styled PDF document with headers & date',
+                  style: TextStyle(fontSize: 12, color: textSecondaryColor),
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await NoteExportService.exportSingleNoteAsPdf(note);
+                },
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColor.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.description_rounded,
+                    color: AppColor.primary,
+                  ),
+                ),
+                title: Text(
+                  'Export as Text File (.txt)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: textPrimaryColor,
+                  ),
+                ),
+                subtitle: Text(
+                  'Plain text file format',
+                  style: TextStyle(fontSize: 12, color: textSecondaryColor),
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await NoteExportService.exportSingleNoteAsText(note);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showExportAllNotesSheet({
+    required BuildContext context,
+    required List<NoteModel> notes,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = isDark ? const Color(0xFF172235) : AppColor.surface;
+    final textPrimaryColor = isDark ? Colors.white : AppColor.textPrimary;
+    final textSecondaryColor = isDark
+        ? const Color(0xFF94A3B8)
+        : AppColor.textSecondary;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: surfaceColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Export All Notes (${notes.length})',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimaryColor,
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close_rounded, color: textSecondaryColor),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Compile all your personal notes into a single document:',
+                style: TextStyle(fontSize: 13, color: textSecondaryColor),
+              ),
+              const SizedBox(height: 18),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.picture_as_pdf_rounded,
+                    color: Color(0xFFEF4444),
+                  ),
+                ),
+                title: Text(
+                  'Export Notebook as PDF',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: textPrimaryColor,
+                  ),
+                ),
+                subtitle: Text(
+                  'Combined PDF with Table of Contents',
+                  style: TextStyle(fontSize: 12, color: textSecondaryColor),
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await NoteExportService.exportAllNotesAsPdf(notes);
+                },
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColor.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.description_rounded,
+                    color: AppColor.primary,
+                  ),
+                ),
+                title: Text(
+                  'Export Notebook as Text File (.txt)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: textPrimaryColor,
+                  ),
+                ),
+                subtitle: Text(
+                  'Combined text document format',
+                  style: TextStyle(fontSize: 12, color: textSecondaryColor),
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await NoteExportService.exportAllNotesAsText(notes);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -229,6 +452,29 @@ class _MyNotesScreenState extends State<MyNotesScreen> {
             fontSize: 18,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Export All Notes',
+            icon: Icon(
+              Icons.file_download_outlined,
+              color: isDark ? const Color(0xFF60A5FA) : AppColor.primary,
+            ),
+            onPressed: () {
+              if (noteController.notes.isEmpty) {
+                AppSnackBar.show(
+                  title: 'No Notes',
+                  message: 'Create notes first before exporting.',
+                  type: SnackBarType.info,
+                );
+                return;
+              }
+              _showExportAllNotesSheet(
+                context: context,
+                notes: noteController.notes,
+              );
+            },
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColor.primary,
@@ -404,6 +650,22 @@ class _MyNotesScreenState extends State<MyNotesScreen> {
                               ),
                               Row(
                                 children: [
+                                  IconButton(
+                                    icon: Icon(
+                                      Icons.file_download_outlined,
+                                      size: 19,
+                                      color: isDark
+                                          ? const Color(0xFF60A5FA)
+                                          : AppColor.secondary,
+                                    ),
+                                    tooltip: 'Export Note',
+                                    onPressed: () {
+                                      _showExportOptionsSheet(
+                                        context: context,
+                                        note: note,
+                                      );
+                                    },
+                                  ),
                                   IconButton(
                                     icon: const Icon(
                                       Icons.edit_outlined,

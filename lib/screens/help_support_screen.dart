@@ -36,12 +36,10 @@ class HelpSupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surfaceColor = isDark ? const Color(0xFF172235) : AppColor.surface;
     final textPrimaryColor = isDark ? Colors.white : AppColor.textPrimary;
     final textSecondaryColor = isDark
         ? const Color(0xFF94A3B8)
         : AppColor.textSecondary;
-    final borderColor = isDark ? const Color(0xFF334155) : AppColor.border;
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0B1220) : AppColor.background,

@@ -6,10 +6,13 @@ import 'package:dev_path/models/roadmap_model.dart';
 import 'package:dev_path/models/roadmap_step_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
+import 'package:dev_path/services/user_storage_service.dart';
 
 class ProgressController extends GetxController {
-  final box = GetStorage();
+  ProgressController({UserStorageService? storage})
+    : box = storage ?? UserStorageService.instance;
+
+  final UserStorageService box;
   RxInt progressUpdateTrigger = 0.obs;
 
   static const String _weeklyActivityKey = 'weekly_activity_map';
@@ -26,6 +29,19 @@ class ProgressController extends GetxController {
   }
 
   void saveProgress(String key, List<bool> completedTopics) {
+    debugPrint(
+      '[ProgressController] saveProgress() key=$key '
+      'activeUid=${box.activeUid?.substring(0, 8)}… '
+      'isActive=${box.isActive}',
+    );
+    if (!box.isActive) {
+      debugPrint(
+        '[ProgressController] saveProgress() SKIPPED — '
+        'UserStorageService has no active uid. '
+        'Was prepareAuthenticatedUser() called?',
+      );
+      return;
+    }
     // Read previous completed topics count to measure new completions
     final previousSaved = box.read(key);
     int previousCompletedCount = 0;
@@ -37,6 +53,10 @@ class ProgressController extends GetxController {
         .where((val) => val == true)
         .length;
     final newlyCompleted = newCompletedCount - previousCompletedCount;
+    debugPrint(
+      '[ProgressController] saveProgress() key=$key '
+      'newlyCompleted=$newlyCompleted total=$newCompletedCount',
+    );
 
     box.write(key, completedTopics);
 
@@ -114,6 +134,11 @@ class ProgressController extends GetxController {
   }
 
   void saveLastOpenedStep(String roadmapTitle, int stepId) {
+    debugPrint(
+      '[ProgressController] saveLastOpenedStep() '
+      'roadmap=$roadmapTitle step=$stepId '
+      'activeUid=${box.activeUid?.substring(0, 8)}…',
+    );
     box.write('last_roadmap', roadmapTitle);
     box.write('last_step_id', stepId);
   }
@@ -176,6 +201,18 @@ class ProgressController extends GetxController {
     if (difference > 1) return 0;
 
     return box.read(_currentStreakKey) ?? 0;
+  }
+
+  bool hasLearnedToday() {
+    final savedDateString = box.read(_lastActivityDateKey);
+    if (savedDateString == null) return false;
+    try {
+      final lastDate = _dateOnly(DateTime.parse(savedDateString));
+      final today = _dateOnly(DateTime.now());
+      return lastDate.isAtSameMomentAs(today);
+    } catch (_) {
+      return false;
+    }
   }
 
   int getLongestStreak() {

@@ -12,6 +12,7 @@ import 'package:dev_path/screens/login_screen.dart';
 import 'package:dev_path/screens/my_notes_screen.dart';
 import 'package:dev_path/screens/setting_screen.dart';
 import 'package:dev_path/screens/step_detail_screen.dart';
+import 'package:dev_path/services/user_storage_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -49,7 +50,8 @@ class ProfileScreenState extends State<ProfileScreen> {
     _email = user?.email ?? 'No email available';
 
     _avatarPath = user != null
-        ? _storage.read('profileAvatar_${user.uid}')
+        ? (UserStorageService.instance.read('profile_avatar') ??
+            _storage.read('profileAvatar_${user.uid}'))
         : null;
   }
 
@@ -496,8 +498,11 @@ class ProfileScreenState extends State<ProfileScreen> {
         isScrollControlled: true,
       );
     } finally {
-      nameController.dispose();
-      isSaving.dispose();
+      // Delay disposal until bottom sheet closing animation finishes
+      Future.delayed(const Duration(milliseconds: 300), () {
+        nameController.dispose();
+        isSaving.dispose();
+      });
     }
   }
 
@@ -630,16 +635,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Navigator.canPop(context)
-                          ? IconButton(
-                              icon: Icon(
-                                Icons.arrow_back_rounded,
-                                color: textPrimaryColor,
-                                size: 22,
-                              ),
-                              onPressed: () => Get.back(),
-                            )
-                          : const SizedBox(width: 44),
+                      const SizedBox(width: 44),
                       Text(
                         'Profile',
                         style: TextStyle(
@@ -806,7 +802,11 @@ class ProfileScreenState extends State<ProfileScreen> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 10),
-                                    Row(
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
                                       children: [
                                         // Level Badge
                                         Container(
@@ -841,8 +841,6 @@ class ProfileScreenState extends State<ProfileScreen> {
                                             ],
                                           ),
                                         ),
-
-                                        const SizedBox(width: 8),
 
                                         // Quick Edit Profile Affordance
                                         InkWell(
@@ -1246,28 +1244,30 @@ class ProfileScreenState extends State<ProfileScreen> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: isDark ? const Color(0xFF172235) : AppColor.surface,
       borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF172235) : AppColor.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? const Color(0xFF334155) : AppColor.border,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: isDark
-                  ? Colors.black.withValues(alpha: 0.15)
-                  : AppColor.textPrimary.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : AppColor.border,
             ),
-          ],
-        ),
-        child: Row(
+            boxShadow: [
+              BoxShadow(
+                color: isDark
+                    ? Colors.black.withValues(alpha: 0.15)
+                    : AppColor.textPrimary.withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
@@ -1311,6 +1311,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }

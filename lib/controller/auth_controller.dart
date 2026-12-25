@@ -1,7 +1,13 @@
 import 'dart:math';
 
+import 'package:dev_path/services/analytics_service.dart';
 import 'package:dev_path/Widgets/app_snackbar.dart';
 import 'package:dev_path/data/avatar_data.dart';
+import 'package:dev_path/controller/note_controller.dart';
+import 'package:dev_path/controller/progress_controller.dart';
+import 'package:dev_path/controller/saved_controller.dart';
+import 'package:dev_path/services/sync_service.dart';
+import 'package:dev_path/services/user_storage_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -9,11 +15,76 @@ import 'package:get_storage/get_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthController extends GetxController {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GetStorage storage = GetStorage();
-  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  AuthController({
+    FirebaseAuth? auth,
+    GetStorage? localStorage,
+    GoogleSignIn? googleSignIn,
+    UserStorageService? userStorage,
+    SyncService? syncService,
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       storage = localStorage ?? GetStorage(),
+       _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
+       _userStorage = userStorage ?? UserStorageService.instance,
+       _providedSyncService = syncService;
+
+  final FirebaseAuth _auth;
+  final GetStorage storage;
+  final GoogleSignIn _googleSignIn;
+  final UserStorageService _userStorage;
+  final SyncService? _providedSyncService;
+
+  SyncService? get _activeSyncService {
+    if (_providedSyncService != null) return _providedSyncService;
+    return Get.isRegistered<SyncService>() ? Get.find<SyncService>() : null;
+  }
 
   bool _googleInitialized = false;
+
+  Future<void> prepareAuthenticatedUser(User user) async {
+    debugPrint(
+      '[AuthController] prepareAuthenticatedUser() '
+      'uid=${user.uid.substring(0, 8)}…',
+    );
+    final previousUid = _userStorage.activeUid;
+    final previousSync = _activeSyncService;
+    if (previousUid != null &&
+        previousUid != user.uid &&
+        previousSync != null) {
+      debugPrint('[AuthController] Stopping sync for previous uid.');
+      await previousSync.stop();
+    }
+    // Activate the UID FIRST so all subsequent writes are UID-scoped.
+    await _userStorage.activate(user.uid);
+    debugPrint(
+      '[AuthController] UserStorageService activated for uid=${user.uid.substring(0, 8)}…',
+    );
+
+    if (Get.isRegistered<NoteController>()) {
+      final controller = Get.find<NoteController>();
+      controller.resetForAccountChange();
+      controller.loadNotes();
+      debugPrint('[AuthController] NoteController reset+loaded.');
+    }
+    if (Get.isRegistered<SavedController>()) {
+      Get.find<SavedController>().resetForAccountChange();
+      debugPrint('[AuthController] SavedController reset.');
+    }
+    if (Get.isRegistered<ProgressController>()) {
+      // ProgressController reads from UserStorageService on demand.
+      // Trigger a UI refresh so stale cached reads are discarded.
+      Get.find<ProgressController>().progressUpdateTrigger.value++;
+      debugPrint('[AuthController] ProgressController trigger incremented.');
+    }
+    final sync = syncServiceOrRegister();
+    debugPrint(
+      '[AuthController] Starting SyncService for uid=${user.uid.substring(0, 8)}…',
+    );
+    await sync.startForUser(user.uid);
+    debugPrint('[AuthController] SyncService started.');
+  }
+
+  SyncService syncServiceOrRegister() =>
+      _activeSyncService ?? Get.put(SyncService(), permanent: true);
 
   Future<void> _initializeGoogleSignIn() async {
     if (_googleInitialized) return;
@@ -48,6 +119,7 @@ class AuthController extends GetxController {
         // Send verification email
         await user.sendEmailVerification();
       }
+      await _trackAnalytics(() => AnalyticsService.logSignUp(method: 'email'));
 
       return true;
     } on FirebaseAuthException catch (e) {
@@ -106,16 +178,23 @@ class AuthController extends GetxController {
           return false;
         }
 
+        await storage.write('verifiedUser_${user.uid}', true);
+        await prepareAuthenticatedUser(user);
+
         // Check whether avatar exists
         final avatarKey = 'profileAvatar_${user.uid}';
 
-        if (storage.read(avatarKey) == null) {
-          final randomAvatar =
-              AvatarData.avatars[Random().nextInt(AvatarData.avatars.length)];
-
-          await storage.write(avatarKey, randomAvatar);
+        final existingAvatar = storage.read(avatarKey);
+        final avatar =
+            existingAvatar ??
+            AvatarData.avatars[Random().nextInt(AvatarData.avatars.length)];
+        if (existingAvatar == null) await storage.write(avatarKey, avatar);
+        if (_userStorage.read('profile_avatar') == null) {
+          _userStorage.write('profile_avatar', avatar);
         }
       }
+
+      await _trackAnalytics(() => AnalyticsService.logLogin(method: 'email'));
 
       return true;
     } on FirebaseAuthException catch (e) {
@@ -182,17 +261,41 @@ class AuthController extends GetxController {
       if (user == null) {
         return false;
       }
+      if (!user.emailVerified) {
+        await _auth.signOut();
+        AppSnackBar.show(
+          title: 'Email Not Verified',
+          message: 'Please verify your email before logging in.',
+          type: SnackBarType.warning,
+        );
+        return false;
+      }
+
+      await storage.write('verifiedUser_${user.uid}', true);
+      await prepareAuthenticatedUser(user);
 
       // Save avatar only if it doesn't already exist
       final avatarKey = 'profileAvatar_${user.uid}';
 
-      if (storage.read(avatarKey) == null) {
-        final randomAvatar =
-            AvatarData.avatars[Random().nextInt(AvatarData.avatars.length)];
-
-        await storage.write(avatarKey, randomAvatar);
+      final existingAvatar = storage.read(avatarKey);
+      final avatar =
+          existingAvatar ??
+          AvatarData.avatars[Random().nextInt(AvatarData.avatars.length)];
+      if (existingAvatar == null) await storage.write(avatarKey, avatar);
+      if (_userStorage.read('profile_avatar') == null) {
+        _userStorage.write('profile_avatar', avatar);
       }
+      final isNewUser = userCredential.additionalUserInfo?.isNewUser ?? false;
 
+      if (isNewUser) {
+        await _trackAnalytics(
+          () => AnalyticsService.logSignUp(method: 'google'),
+        );
+      } else {
+        await _trackAnalytics(
+          () => AnalyticsService.logLogin(method: 'google'),
+        );
+      }
       AppSnackBar.show(
         title: 'Welcome',
         message: 'Google Sign-In successful!',
@@ -230,12 +333,26 @@ class AuthController extends GetxController {
 
   Future<bool> logout() async {
     try {
+      await _activeSyncService?.stop();
+      if (Get.isRegistered<NoteController>()) {
+        Get.find<NoteController>().resetForAccountChange();
+      }
+      if (Get.isRegistered<SavedController>()) {
+        Get.find<SavedController>().resetForAccountChange();
+      }
+      _userStorage.deactivate();
       await _auth.signOut();
       await _googleSignIn.signOut();
 
+      final isLoggedOut = _auth.currentUser == null;
+
+      if (isLoggedOut) {
+        await _trackAnalytics(() => AnalyticsService.logLogout());
+      }
+
       debugPrint('LOGOUT SUCCESS: ${_auth.currentUser}');
 
-      return _auth.currentUser == null;
+      return isLoggedOut;
     } on FirebaseAuthException catch (e) {
       debugPrint('LOGOUT FIREBASE ERROR: ${e.code} - ${e.message}');
 
@@ -339,6 +456,7 @@ class AuthController extends GetxController {
       if (user == null) return false;
 
       await user.updateDisplayName(newName.trim());
+      _userStorage.write('profile_display_name', newName.trim());
       await user.reload();
 
       return _auth.currentUser?.displayName == newName.trim();
@@ -366,6 +484,7 @@ class AuthController extends GetxController {
       if (user == null) return false;
 
       await storage.write('profileAvatar_${user.uid}', newAvatarPath);
+      _userStorage.write('profile_avatar', newAvatarPath);
 
       return true;
     } catch (e) {
@@ -375,6 +494,14 @@ class AuthController extends GetxController {
         type: SnackBarType.error,
       );
       return false;
+    }
+  }
+
+  Future<void> _trackAnalytics(Future<void> Function() event) async {
+    try {
+      await event();
+    } catch (e) {
+      debugPrint('[Analytics] Tracking failed: $e');
     }
   }
 }

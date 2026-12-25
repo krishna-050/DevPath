@@ -9,10 +9,9 @@ import 'package:dev_path/screens/personal_ai_screen.dart';
 import 'package:dev_path/screens/profile_screen.dart';
 import 'package:dev_path/screens/saved_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get_core/src/get_main.dart';
-import 'package:get/get_instance/src/extension_instance.dart';
-import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:get/get.dart';
+import 'package:dev_path/services/app_update_service.dart';
+import 'package:dev_path/Widgets/update_dialog.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -25,6 +24,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
+
     final savedController = Get.isRegistered<SavedController>()
         ? Get.find<SavedController>()
         : Get.put(SavedController(), permanent: true);
@@ -32,6 +32,19 @@ class _MainScreenState extends State<MainScreen> {
     // Restore saved roadmaps from local storage
     savedController.loadSavedRoadmaps(RoadmapData.roadmaps);
     Get.put(ProgressController(), permanent: true);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkForUpdate();
+    });
+  }
+  Future<void> _checkForUpdate() async {
+    final service = AppUpdateService();
+    final updateAvailable = await service.isUpdateAvailable();
+
+    if (!mounted || !updateAvailable) return;
+    if (Get.isDialogOpen == true) return;
+
+    await showUpdateDialog(service);
   }
 
   int _currentIndex = 0;
@@ -80,33 +93,41 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ],
         ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            if (index == 3) {
-              _profileKey.currentState?.refreshProfile();
-            }
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+          ),
+          child: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (index) {
+              if (_currentIndex == index) return;
 
-            setState(() {
-              _currentIndex = index;
-            });
-          },
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: navBgColor,
-          selectedItemColor: AppColor.primary,
-          unselectedItemColor: unselectedColor,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          selectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.bold,
-            height: 1.5,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w500,
-            height: 1.5,
-          ),
-          elevation: 0,
-          items: const [
+              if (index == 3) {
+                _profileKey.currentState?.refreshProfile();
+              }
+
+              setState(() {
+                _currentIndex = index;
+              });
+            },
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: navBgColor,
+            selectedItemColor: AppColor.primary,
+            unselectedItemColor: unselectedColor,
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            selectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.bold,
+              height: 1.5,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.w500,
+              height: 1.5,
+            ),
+            elevation: 0,
+            items: const [
             BottomNavigationBarItem(
               icon: Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home_rounded),
@@ -130,6 +151,7 @@ class _MainScreenState extends State<MainScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }

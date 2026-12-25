@@ -80,14 +80,17 @@ class LearningStatisticsScreen extends StatelessWidget {
             overallTotalTopics += totalTopics;
             overallCompletedTopics += completedTopics;
 
-            roadmapStatsList.add({
-              'roadmap': roadmap,
-              'total': totalTopics,
-              'completed': completedTopics,
-              'remaining': remainingTopics,
-              'progress': progressRatio,
-              'percentage': percentage,
-            });
+            // Only include roadmaps that have active progress (at least 1 topic completed)
+            if (completedTopics > 0) {
+              roadmapStatsList.add({
+                'roadmap': roadmap,
+                'total': totalTopics,
+                'completed': completedTopics,
+                'remaining': remainingTopics,
+                'progress': progressRatio,
+                'percentage': percentage,
+              });
+            }
           }
 
           final overallRemainingTopics =
@@ -665,7 +668,7 @@ class LearningStatisticsScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Roadmap Progress',
+                      'Active Roadmap Progress',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -674,7 +677,7 @@ class LearningStatisticsScreen extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${RoadmapData.roadmaps.length} Roadmaps',
+                      '${roadmapStatsList.length} Active',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -686,8 +689,45 @@ class LearningStatisticsScreen extends StatelessWidget {
 
                 const SizedBox(height: 14),
 
-                // 4. Individual Roadmap Cards List
-                ...roadmapStatsList.map((statItem) {
+                // 4. Individual Roadmap Cards List / Empty State
+                if (roadmapStatsList.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 32,
+                      horizontal: 20,
+                    ),
+                    decoration: BoxDecoration(
+                      color: surfaceColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Column(
+                      children: [
+                        const Text('🎯', style: TextStyle(fontSize: 36)),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No Active Roadmaps',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: textPrimaryColor,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Start learning any roadmap to track your detailed progress here!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: textSecondaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ...roadmapStatsList.map((statItem) {
                   final roadmap = statItem['roadmap'] as RoadmapModel;
                   final total = statItem['total'] as int;
                   final completed = statItem['completed'] as int;

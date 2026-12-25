@@ -1,41 +1,101 @@
 import 'package:dev_path/Widgets/app_snackbar.dart';
 import 'package:dev_path/models/note_model.dart';
-import 'package:flutter/material.dart';
+import 'package:dev_path/services/user_storage_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class NoteController extends GetxController {
-  final box = GetStorage();
-  static const String _notesStorageKey = 'personal_notes_list';
+  NoteController({UserStorageService? storage})
+    : box = storage ?? UserStorageService.instance;
+
+  final UserStorageService box;
+
+  static const String _legacyNotesStorageKey = 'personal_notes_list';
+  static const String _noteIdsKey = 'personal_note_ids';
 
   final RxList<NoteModel> notes = <NoteModel>[].obs;
   final RxString searchQuery = ''.obs;
+
   @override
   void onInit() {
     super.onInit();
     loadNotes();
   }
 
-  void loadNotes() {
-    final rawData = box.read(_notesStorageKey);
-    if (rawData != null && rawData is List) {
-      final loadedList = rawData
-          .map((item) {
-            if (item is Map) {
-              return NoteModel.fromJson(Map<String, dynamic>.from(item));
-            }
-            return null;
-          })
-          .whereType<NoteModel>()
-          .toList();
+  List<NoteModel> _parseNotes(dynamic rawData) {
+    if (rawData is! List) return [];
+    return rawData
+        .map((item) {
+          if (item is Map) {
+            return NoteModel.fromJson(Map<String, dynamic>.from(item));
+          }
+          return null;
+        })
+        .whereType<NoteModel>()
+        .toList();
+  }
 
-      notes.assignAll(loadedList);
+  void loadNotes() {
+    debugPrint(
+      '[NoteController] loadNotes() '
+      'activeUid=${box.activeUid?.substring(0, 8)}… '
+      'isActive=${box.isActive}',
+    );
+    final rawIds = box.read(_noteIdsKey);
+    if (rawIds is List) {
+      final loaded = <NoteModel>[];
+      for (final rawId in rawIds) {
+        if (rawId is! String || box.read('note_deleted_$rawId') == true) {
+          continue;
+        }
+        final rawNote = box.read('note_record_$rawId');
+        if (rawNote is Map) {
+          loaded.add(NoteModel.fromJson(Map<String, dynamic>.from(rawNote)));
+        }
+      }
+      debugPrint('[NoteController] Loaded ${loaded.length} note(s) from per-note store.');
+      notes.assignAll(loaded);
+      return;
     }
+
+    // Reads the per-user notes list written by earlier app versions. The
+    // unknown-owner global legacy key is never consulted here.
+    final legacy = _parseNotes(box.read(_legacyNotesStorageKey));
+    debugPrint('[NoteController] Loaded ${legacy.length} note(s) from legacy list.');
+    notes.assignAll(legacy);
+  }
+
+  void resetForAccountChange() {
+    notes.clear();
+    searchQuery.value = '';
   }
 
   void saveNotesToStorage() {
-    final jsonList = notes.map((note) => note.toJson()).toList();
-    box.write(_notesStorageKey, jsonList);
+    final currentNotes = notes.toList(growable: false);
+    final rawIds = box.read(_noteIdsKey);
+    final previousIds = rawIds is List
+        ? rawIds.whereType<String>().toSet()
+        : _parseNotes(box.read(_legacyNotesStorageKey))
+              .map((note) => note.id)
+              .toSet();
+    final currentIds = currentNotes.map((note) => note.id).toSet();
+
+    for (final deletedId in previousIds.difference(currentIds)) {
+      box.write('note_deleted_$deletedId', true);
+    }
+    for (final note in currentNotes) {
+      box.write('note_deleted_${note.id}', false);
+      box.write('note_record_${note.id}', note.toJson());
+    }
+
+    // This list is a local index, not a cloud record. Each note and tombstone
+    // syncs under a separate stable logical key so edits do not replace peers.
+    box.writeLocal(_noteIdsKey, currentIds.toList());
+    // Keep the account-scoped compatibility snapshot for older local readers.
+    box.writeLocal(
+      _legacyNotesStorageKey,
+      currentNotes.map((note) => note.toJson()).toList(),
+    );
   }
 
   void addNote({
@@ -45,9 +105,14 @@ class NoteController extends GetxController {
     required String title,
     required String content,
   }) {
+    debugPrint(
+      '[NoteController] addNote() '
+      'activeUid=${box.activeUid?.substring(0, 8)}… '
+      'isActive=${box.isActive}',
+    );
     final nowIso = DateTime.now().toIso8601String();
     final newNote = NoteModel(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: '${DateTime.now().microsecondsSinceEpoch}_${notes.length}',
       roadmapTitle: roadmapTitle,
       stepId: stepId,
       stepTitle: stepTitle,

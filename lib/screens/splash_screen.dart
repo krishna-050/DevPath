@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:dev_path/app/theme/app_color.dart';
+import 'package:dev_path/controller/auth_controller.dart';
 import 'package:dev_path/screens/main_screen.dart';
 import 'package:dev_path/screens/started_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -78,19 +80,29 @@ class _SplashScreenState extends State<SplashScreen>
     var user = auth.currentUser;
 
     if (user != null) {
-      // Try to reload user from network with a short timeout.
-      // If offline or network error occurs, keep using cached user credentials.
+      final uid = user.uid;
+      var verified = false;
+      var refreshSucceeded = false;
       try {
         await user.reload().timeout(const Duration(seconds: 2));
         user = auth.currentUser;
+        refreshSucceeded = user != null;
+        verified = user?.emailVerified == true;
+        if (verified) {
+          await GetStorage().write('verifiedUser_$uid', true);
+        }
       } catch (_) {
-        // Offline / network timeout: fallback to locally cached user
+        // Offline fallback is allowed only after this UID was verified online
+        // during a previous successful login on this device.
+        verified = GetStorage().read<bool>('verifiedUser_$uid') == true;
         user = auth.currentUser;
       }
 
       if (!mounted) return;
 
-      if (user != null && user.emailVerified) {
+      if (user != null && user.uid == uid && verified) {
+        await Get.find<AuthController>().prepareAuthenticatedUser(user);
+        if (!mounted) return;
         Get.offAll(
           () => const MainScreen(),
           transition: Transition.fadeIn,
@@ -99,8 +111,10 @@ class _SplashScreenState extends State<SplashScreen>
         return;
       }
 
-      // User exists but email is not verified
-      await auth.signOut();
+      // A successful refresh reporting unverified status is authoritative.
+      if (refreshSucceeded || !verified) {
+        await auth.signOut();
+      }
     }
 
     if (!mounted) return;
@@ -212,14 +226,14 @@ class _SplashScreenState extends State<SplashScreen>
                             builder: (context, child) {
                               final glowScale = _pulseController.value * 6;
                               return Container(
-                                width: 96,
-                                height: 96,
-                                padding: const EdgeInsets.all(16),
+                                width: 76,
+                                height: 76,
+                                padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
                                   color: isDark
                                       ? const Color(0xFF1E293B)
                                       : Colors.white,
-                                  borderRadius: BorderRadius.circular(26),
+                                  borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: isDark
                                         ? const Color(0xFF334155)
@@ -231,8 +245,8 @@ class _SplashScreenState extends State<SplashScreen>
                                     BoxShadow(
                                       color: const Color(0xFF0072FF)
                                           .withValues(alpha: 0.25),
-                                      blurRadius: 20 + glowScale,
-                                      offset: const Offset(0, 8),
+                                      blurRadius: 18 + glowScale,
+                                      offset: const Offset(0, 6),
                                     ),
                                   ],
                                 ),
@@ -242,7 +256,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   errorBuilder: (context, error, stackTrace) =>
                                       const Icon(
                                         Icons.alt_route_rounded,
-                                        size: 48,
+                                        size: 40,
                                         color: AppColor.secondary,
                                       ),
                                 ),

@@ -35,17 +35,28 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   get: ^4.7.3
-  url_launcher: ^6.3.1
+  url_launcher: ^6.3.3
   webview_flutter: ^4.14.1
   get_storage: ^2.1.1
   firebase_core: ^5.1.0
   firebase_auth: ^7.0.1
+  cloud_firestore: ^7.2.0
+  connectivity_plus: ^7.0.0
   firebase_ai: ^5.2.0
   firebase_app_check: ^0.5.2
   http: ^1.6.0
   google_sign_in: ^7.2.0
   flutter_local_notifications: ^23.0.3
   flutter_native_splash: ^2.4.4
+  flutter_markdown: ^0.7.6+1
+  timezone: ^0.11.2
+  flutter_timezone: ^5.0.1
+  firebase_analytics: ^13.1.0
+  pdf: ^3.11.1
+  path_provider: ^2.1.5
+  share_plus: ^10.1.4
+  firebase_remote_config: ^7.2.0
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:
@@ -58,7 +69,6 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
-  flutter_native_splash: ^2.4.4
 
 flutter_launcher_icons:
   android: "ic_launcher"
@@ -70,20 +80,15 @@ flutter_launcher_icons:
     image_path: "assets/images/app_icon.png"
 
 flutter_native_splash:
-  color: "#F7FAFD"
-  image: "assets/images/app_icon.png"
-  color_dark: "#070D18"
-  image_dark: "assets/images/app_icon.png"
-
-  android_12:
-    color: "#F7FAFD"
-    image: "assets/images/app_icon.png"
-    color_dark: "#070D18"
-    image_dark: "assets/images/app_icon.png"
-
+  color: "#FFFFFF"
+  image: "assets/images/splash_icon_square.png"
   android: true
   ios: true
   web: false
+
+  android_12:
+    image: "assets/images/splash_icon_square.png"
+    color: "#FFFFFF"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

@@ -25,6 +25,8 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen>
   late AnimationController _animationController;
   late Animation<double> _headerFadeAnimation;
   late Animation<double> _timelineGrowAnimation;
+  final ScrollController _scrollController = ScrollController();
+  // final GlobalKey _timelineKey = GlobalKey();
 
   final List<Map<String, dynamic>> _cardThemes = const [
     // 0: Dart Basics
@@ -187,6 +189,7 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen>
   @override
   void dispose() {
     _animationController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -226,219 +229,327 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen>
           ),
 
           SafeArea(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.only(
-                left: 14,
-                right: 14,
-                top: 6,
-                bottom: 24,
-              ),
-              child: Column(
-                children: [
-                  // 1. Top Header Row (Back, Logo, Title, Progress Pill)
-                  FadeTransition(
-                    opacity: _headerFadeAnimation,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          // Clean iOS-style Back Icon
-                          GestureDetector(
-                            onTap: () => Get.back(),
-                            behavior: HitTestBehavior.opaque,
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Icon(
-                                Icons.arrow_back_ios_new_rounded,
-                                color: textPrimaryColor,
-                                size: 22,
-                              ),
+            child: Column(
+              children: [
+                // 1. Pinned Top Header Row (Back, Logo, Title, Progress Pill)
+                FadeTransition(
+                  opacity: _headerFadeAnimation,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    color: Colors.transparent,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // Clean iOS-style Back Icon
+                        GestureDetector(
+                          onTap: () => Get.back(),
+                          behavior: HitTestBehavior.opaque,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: textPrimaryColor,
+                              size: 22,
                             ),
                           ),
-                          const SizedBox(width: 4),
+                        ),
+                        const SizedBox(width: 4),
 
-                          // Official Flutter Logo (Clean, no box)
-                          if (roadmapItem.language.toLowerCase() == 'flutter')
-                            const FlutterLogo(size: 44)
-                          else
-                            Image.asset(
-                              roadmapItem.imgUrl,
-                              width: 40,
-                              height: 40,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Icon(
-                                    Icons.code_rounded,
-                                    color: AppColor.secondary,
-                                    size: 30,
-                                  ),
+                        // Official Flutter Logo (Clean, no box)
+                        if (roadmapItem.language.toLowerCase() == 'flutter')
+                          const FlutterLogo(size: 44)
+                        else
+                          Image.asset(
+                            roadmapItem.imgUrl,
+                            width: 40,
+                            height: 40,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Icon(
+                                  Icons.code_rounded,
+                                  color: AppColor.secondary,
+                                  size: 30,
+                                ),
+                          ),
+                        const SizedBox(width: 10),
+
+                        // Title and Subtitle
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${roadmapItem.language} Roadmap',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w800,
+                                  color: textPrimaryColor,
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Your complete learning path',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: textSecondaryColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Progress Capsule Badge (O 0%)
+                        Obx(() {
+                          progressController.progressUpdateTrigger.value;
+                          final total = progressController.getTotalTopicCount(
+                            roadmapSteps,
+                          );
+                          final completed = progressController
+                              .getCompletedTopicCount(
+                                roadmapItem.language,
+                                roadmapSteps,
+                              );
+                          final progressRatio = total > 0
+                              ? completed / total
+                              : 0.0;
+                          final percentage = (progressRatio * 100).toInt();
+
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
                             ),
-                          const SizedBox(width: 10),
-
-                          // Title and Subtitle
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : Colors.white.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : Colors.white,
+                                width: 1.5,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF0072FF)
+                                      .withValues(alpha: 0.08),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  '${roadmapItem.language} Roadmap',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.w800,
-                                    color: textPrimaryColor,
-                                    letterSpacing: -0.4,
+                                SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    value: progressRatio,
+                                    strokeWidth: 3.5,
+                                    backgroundColor: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFDDE6F0),
+                                    valueColor:
+                                        const AlwaysStoppedAnimation<Color>(
+                                          Color(0xFF3B82F6),
+                                        ),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(width: 7),
                                 Text(
-                                  'Your complete learning path',
+                                  '$percentage%',
                                   style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: textSecondaryColor,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: textPrimaryColor,
                                   ),
                                 ),
                               ],
                             ),
-                          ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
 
-                          // Progress Capsule Badge (O 0%)
-                          Obx(() {
-                            progressController.progressUpdateTrigger.value;
-                            final total = progressController.getTotalTopicCount(
-                              roadmapSteps,
+                Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0),
+                ),
+
+                // 2. Scrollable Body
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.only(
+                      left: 14,
+                      right: 14,
+                      top: 12,
+                      bottom: 24,
+                    ),
+                    child: Column(
+                      children: [
+                        // 2. Smart "Start Here / Continue" Pill Button
+                        Obx(() {
+                          progressController.progressUpdateTrigger.value;
+
+                          // Find first incomplete step
+                          int targetStepIndex = 0;
+                          for (int i = 0; i < roadmapSteps.length; i++) {
+                            final s = roadmapSteps[i];
+                            final pKey = '${roadmapItem.language}_${s.id}';
+                            final completed = progressController.loadProgress(
+                              pKey,
+                              s.subtopics.length,
                             );
-                            final completed = progressController
-                                .getCompletedTopicCount(
-                                  roadmapItem.language,
-                                  roadmapSteps,
+                            final isStepDone =
+                                s.subtopics.isNotEmpty &&
+                                completed.every((done) => done);
+                            if (!isStepDone) {
+                              targetStepIndex = i;
+                              break;
+                            }
+                    }
+
+                    final steps = roadmapSteps;
+                    final completedTopics = progressController
+                        .getCompletedTopicCount(roadmapItem.language, steps);
+                    final totalTopics = progressController.getTotalTopicCount(
+                      steps,
+                    );
+                    final isAllDone =
+                        totalTopics > 0 && completedTopics == totalTopics;
+
+                    String buttonText = 'Start Here';
+                    IconData buttonIcon = Icons.arrow_downward_rounded;
+
+                    if (isAllDone) {
+                      buttonText = 'Review Step 1';
+                      buttonIcon = Icons.restart_alt_rounded;
+                      targetStepIndex = 0;
+                    } else if (completedTopics > 0) {
+                      final currentStepNumber = targetStepIndex + 1;
+                      buttonText = 'Continue (Step $currentStepNumber)';
+                      buttonIcon = Icons.play_arrow_rounded;
+                    }
+
+                    return ScaleTransition(
+                      scale: CurvedAnimation(
+                        parent: _animationController,
+                        curve: const Interval(
+                          0.08,
+                          0.38,
+                          curve: Curves.easeOutBack,
+                        ),
+                      ),
+                      child: Center(
+                        child: InkWell(
+                          onTap: () async {
+                            final targetStep = roadmapSteps[targetStepIndex];
+
+                            // 1. Calculate dynamic scroll position
+                            const double stepY = 120.0;
+                            const double rightColumnOffset = 60.0;
+                            final bool isLeft = targetStepIndex % 2 == 0;
+                            final double cardTop = isLeft
+                                ? (targetStepIndex ~/ 2) * stepY
+                                : rightColumnOffset +
+                                    ((targetStepIndex ~/ 2) * stepY);
+
+                            // Timeline starts around offset 150px
+                            final double targetScrollOffset = (130.0 + cardTop)
+                                .clamp(
+                                  0.0,
+                                  _scrollController.position.maxScrollExtent,
                                 );
-                            final progressRatio = total > 0
-                                ? completed / total
-                                : 0.0;
-                            final percentage = (progressRatio * 100).toInt();
 
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF1E293B)
-                                    : Colors.white.withValues(alpha: 0.85),
-                                borderRadius: BorderRadius.circular(24),
-                                border: Border.all(
-                                  color: isDark
-                                      ? const Color(0xFF334155)
-                                      : Colors.white,
-                                  width: 1.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF0072FF)
-                                        .withValues(alpha: 0.08),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      value: progressRatio,
-                                      strokeWidth: 3.5,
-                                      backgroundColor: isDark
-                                          ? const Color(0xFF334155)
-                                          : const Color(0xFFDDE6F0),
-                                      valueColor:
-                                          const AlwaysStoppedAnimation<Color>(
-                                            Color(0xFF3B82F6),
-                                          ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Text(
-                                    '$percentage%',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: textPrimaryColor,
-                                    ),
-                                  ),
-                                ],
+                            // 2. Smoothly scroll to the target step
+                            if (_scrollController.hasClients) {
+                              await _scrollController.animateTo(
+                                targetScrollOffset,
+                                duration: const Duration(milliseconds: 600),
+                                curve: Curves.easeInOutCubic,
+                              );
+                            }
+
+                            // 3. Short pause for visual confirmation, then open the step
+                            await Future.delayed(
+                              const Duration(milliseconds: 250),
+                            );
+
+                            if (!context.mounted) return;
+
+                            await Get.to(
+                              () => StepDetailScreen(
+                                step: targetStep,
+                                roadmapTitle: roadmapItem.language,
                               ),
                             );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ),
 
-                  // 2. "Start Here ↓" Pill Button
-                  ScaleTransition(
-                    scale: CurvedAnimation(
-                      parent: _animationController,
-                      curve: const Interval(
-                        0.08,
-                        0.38,
-                        curve: Curves.easeOutBack,
-                      ),
-                    ),
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF00C6FF), Color(0xFF0072FF)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
+                            if (mounted) {
+                              setState(() {});
+                            }
+                          },
                           borderRadius: BorderRadius.circular(24),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF0072FF)
-                                  .withValues(alpha: 0.45),
-                              blurRadius: 16,
-                              offset: const Offset(0, 5),
+                          splashColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 9,
                             ),
-                          ],
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Start Here',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.2,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF00C6FF), Color(0xFF0072FF)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
                               ),
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF0072FF).withValues(
+                                    alpha: 0.45,
+                                  ),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 5),
+                                ),
+                              ],
                             ),
-                            SizedBox(width: 5),
-                            Icon(
-                              Icons.arrow_downward_rounded,
-                              color: Colors.white,
-                              size: 16,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  buttonText,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Icon(buttonIcon, color: Colors.white, size: 16),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  }),
                   const SizedBox(height: 18),
 
                   // 3. Staggered Dual-Column Cards & Central Timeline
@@ -905,7 +1016,10 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen>
           ),
         ],
       ),
-    );
+    ),
+  ],
+),
+);
   }
 
   Widget _buildTopicCard({

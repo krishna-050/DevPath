@@ -220,8 +220,8 @@ class _SettingScreenState extends State<SettingScreen> {
                           isDark: isDark,
                           icon: Icons.notifications_none_rounded,
                           iconColor: AppColor.secondary,
-                          title: 'Push Notifications',
-                          subtitle: 'Receive daily learning reminders',
+                          title: 'Daily Learning Reminders',
+                          subtitle: 'Receive scheduled daily learning alerts',
                           value: notificationController
                               .isNotificationsEnabled
                               .value,
@@ -231,13 +231,59 @@ class _SettingScreenState extends State<SettingScreen> {
                         ),
                         const SizedBox(height: 10),
 
-                        // Sound & Effects Switch
+                        // Reminder Time Picker (Active when reminders enabled)
+                        if (notificationController.isNotificationsEnabled.value) ...[
+                          _buildActionTile(
+                            isDark: isDark,
+                            icon: Icons.access_time_rounded,
+                            iconColor: const Color(0xFF0284C7),
+                            title: 'Reminder Time',
+                            subtitle: 'Scheduled at ${notificationController.formattedReminderTime}',
+                            onTap: () async {
+                              final initialTime = TimeOfDay(
+                                hour: notificationController.reminderHour.value,
+                                minute: notificationController.reminderMinute.value,
+                              );
+                              final picked = await showTimePicker(
+                                context: context,
+                                initialTime: initialTime,
+                                builder: (context, child) {
+                                  return MediaQuery(
+                                    data: MediaQuery.of(context).copyWith(
+                                      alwaysUse24HourFormat: false,
+                                    ),
+                                    child: child ?? const SizedBox(),
+                                  );
+                                },
+                              );
+                              if (picked != null) {
+                                await notificationController.setReminderTime(picked);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Test Instant Notification Tile
+                          _buildActionTile(
+                            isDark: isDark,
+                            icon: Icons.notifications_active_rounded,
+                            iconColor: const Color(0xFF16A34A),
+                            title: 'Test Notification Now',
+                            subtitle: 'Tap to trigger an instant test alert on your screen',
+                            onTap: () async {
+                              await notificationController.sendTestNotification();
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+
+                        // Sound & Vibration Switch
                         _buildSwitchTile(
                           isDark: isDark,
                           icon: Icons.volume_up_outlined,
                           iconColor: AppColor.primary,
-                          title: 'Sound & Effects',
-                          subtitle: 'Play sound with notifications & steps',
+                          title: 'Sound & Vibration',
+                          subtitle: 'Play sound with reminder alerts',
                           value:
                               notificationController.isSoundEnabled.value,
                           onChanged: (val) {
@@ -454,19 +500,21 @@ class _SettingScreenState extends State<SettingScreen> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: isDark ? const Color(0xFF172235) : AppColor.surface,
       borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF172235) : AppColor.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? const Color(0xFF334155) : AppColor.border,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : AppColor.border,
+            ),
           ),
-        ),
-        child: Row(
+          child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
@@ -510,6 +558,7 @@ class _SettingScreenState extends State<SettingScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }

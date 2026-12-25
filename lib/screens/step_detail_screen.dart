@@ -8,7 +8,9 @@ import 'package:dev_path/controller/progress_controller.dart';
 import 'package:dev_path/models/note_model.dart';
 import 'package:dev_path/models/roadmap_step_model.dart';
 import 'package:dev_path/screens/personal_ai_screen.dart';
+import 'package:dev_path/screens/topic_quiz_screen.dart';
 import 'package:dev_path/screens/webview_screen.dart';
+import 'package:dev_path/services/note_export_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -292,11 +294,17 @@ class _StepDetailScreenState extends State<StepDetailScreen>
 
     final progressKey = '${widget.roadmapTitle}_${step.id}';
     final totalTopics = step.subtopics.length;
+    final savedProgress = progressController.loadProgress(
+      progressKey,
+      totalTopics,
+    );
+    final isStepPassed =
+        totalTopics > 0 && savedProgress.every((val) => val == true);
+
     final completedCount = _completedTopics
         .where((completed) => completed)
         .length;
     final progress = totalTopics > 0 ? completedCount / totalTopics : 0.0;
-    final isAllCompleted = totalTopics > 0 && completedCount == totalTopics;
 
     final bgColor = isDark ? const Color(0xFF0B1220) : AppColor.background;
     final surfaceColor = isDark ? const Color(0xFF172235) : AppColor.surface;
@@ -317,6 +325,73 @@ class _StepDetailScreenState extends State<StepDetailScreen>
     ];
 
     return Scaffold(
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: bgColor,
+        centerTitle: false,
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: textPrimaryColor,
+            size: 20,
+          ),
+          onPressed: () => Get.back(),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              step.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: textPrimaryColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            Text(
+              '${widget.roadmapTitle} • Phase ${step.phase}',
+              style: TextStyle(
+                color: textSecondaryColor,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: isStepPassed
+                  ? AppColor.success.withValues(alpha: 0.15)
+                  : AppColor.primary.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isStepPassed ? Icons.check_circle_rounded : Icons.bolt_rounded,
+                  color: isStepPassed ? AppColor.success : AppColor.primary,
+                  size: 15,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  isStepPassed ? 'Mastered 🎉' : '$completedCount/$totalTopics',
+                  style: TextStyle(
+                    color: isStepPassed ? AppColor.success : AppColor.primary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: GlobalAIButton(
         onPressed: () {
           Get.to(() => PersonalAiScreen());
@@ -329,8 +404,8 @@ class _StepDetailScreenState extends State<StepDetailScreen>
         headerSliverBuilder: (context, innerBoxIsScrolled) {
           return [
             SliverAppBar(
-              expandedHeight: 280,
-              pinned: true,
+              expandedHeight: 235,
+              pinned: false,
               backgroundColor: bgColor,
               elevation: 0,
               automaticallyImplyLeading: false,
@@ -347,7 +422,7 @@ class _StepDetailScreenState extends State<StepDetailScreen>
                     completedCount: completedCount,
                     totalTopics: totalTopics,
                     levelColor: levelColor,
-                    isAllCompleted: isAllCompleted,
+                    isAllCompleted: isStepPassed,
                   ),
                 ),
               ),
@@ -398,7 +473,6 @@ class _StepDetailScreenState extends State<StepDetailScreen>
                 setState(() {
                   _completedTopics[index] = !_completedTopics[index];
                 });
-                progressController.saveProgress(progressKey, _completedTopics);
                 progressController.saveLastOpenedStep(
                   widget.roadmapTitle,
                   step.id,
@@ -459,7 +533,7 @@ class _StepDetailScreenState extends State<StepDetailScreen>
       ),
       bottomNavigationBar: _buildBottomBar(
         context: context,
-        isAllCompleted: isAllCompleted,
+        isAllCompleted: isStepPassed,
         isDark: isDark,
         surfaceColor: surfaceColor,
         textPrimaryColor: textPrimaryColor,
@@ -517,179 +591,131 @@ class _StepDetailScreenState extends State<StepDetailScreen>
               ),
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 25, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Phase + Level + Status Badges
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Phase + Level + Status Badges
+                Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _HeroBadge(
+                            label: step.phase,
+                            icon: Icons.layers_rounded,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                // Title
+                Text(
+                  step.title,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: -0.4,
+                    height: 1.2,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                // Description
+                Text(
+                  step.description,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: Colors.white.withValues(alpha: 0.85),
+                    height: 1.3,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 8),
+                  // Stats row: duration + topics + level (Wrapped) + progress ring
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
-                        child: Row(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            GestureDetector(
-                              onTap: () => Get.back(),
-                              behavior: HitTestBehavior.opaque,
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: Icon(
-                                  Icons.arrow_back_ios_new_rounded,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.schedule_rounded,
+                                    color: Colors.white,
+                                    size: 13,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    step.duration,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            SizedBox(width: 33),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.checklist_rounded,
+                                    color: Colors.white,
+                                    size: 13,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    '$totalTopics topics',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             _HeroBadge(
-                              label: step.phase,
-                              icon: Icons.layers_rounded,
+                              label: step.level,
+                              icon: Icons.bar_chart_rounded,
+                              color: levelColor,
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      // Status Badge
-                      // Container(
-                      //   padding: const EdgeInsets.symmetric(
-                      //       horizontal: 8, vertical: 4),
-                      //   decoration: BoxDecoration(
-                      //     color: isAllCompleted
-                      //         ? const Color(0xFF22C55E).withValues(alpha: 0.25)
-                      //         : Colors.white.withValues(alpha: 0.15),
-                      //     borderRadius: BorderRadius.circular(20),
-                      //     border: Border.all(
-                      //       color: isAllCompleted
-                      //           ? const Color(0xFF22C55E)
-                      //           : Colors.white.withValues(alpha: 0.3),
-                      //       width: 1,
-                      //     ),
-                      //   ),
-                      //   child: Row(
-                      //     mainAxisSize: MainAxisSize.min,
-                      //     children: [
-                      //       Icon(
-                      //         isAllCompleted
-                      //             ? Icons.stars_rounded
-                      //             : Icons.bolt_rounded,
-                      //         color: isAllCompleted
-                      //             ? const Color(0xFF4ADE80)
-                      //             : const Color(0xFFFFB703),
-                      //         size: 12,
-                      //       ),
-                      //       const SizedBox(width: 4),
-                      //       Text(
-                      //         isAllCompleted ? 'Mastered 🎉' : 'In Progress',
-                      //         style: TextStyle(
-                      //           color: isAllCompleted
-                      //               ? const Color(0xFF4ADE80)
-                      //               : Colors.white,
-                      //           fontSize: 10.5,
-                      //           fontWeight: FontWeight.bold,
-                      //         ),
-                      //       ),
-                      //     ],
-                      //   ),
-                      // ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  // Title
-                  Text(
-                    step.title,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      letterSpacing: -0.4,
-                      height: 1.25,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  // Description
-                  Text(
-                    step.description,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white.withValues(alpha: 0.8),
-                      height: 1.35,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 14),
-                  // Stats row: duration + topics + progress ring
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.schedule_rounded,
-                              color: Colors.white,
-                              size: 13,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              step.duration,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.checklist_rounded,
-                              color: Colors.white,
-                              size: 13,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              '$totalTopics topics',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      _HeroBadge(
-                        label: step.level,
-                        icon: Icons.bar_chart_rounded,
-                        color: levelColor,
-                      ),
-                      const Spacer(),
+                      const SizedBox(width: 10),
                       _ProgressRing(
                         progress: progress,
                         completedCount: completedCount,
@@ -701,10 +727,9 @@ class _StepDetailScreenState extends State<StepDetailScreen>
                 ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
   }
 
   Widget _buildBottomBar({
@@ -734,64 +759,65 @@ class _StepDetailScreenState extends State<StepDetailScreen>
           ),
         ],
       ),
-      child: SizedBox(
-        width: double.infinity,
-        height: 54,
-        child: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isAllCompleted
-                ? AppColor.success
-                : AppColor.primary,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 52,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isAllCompleted
+                      ? AppColor.success
+                      : AppColor.primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                icon: Icon(
+                  isAllCompleted
+                      ? Icons.workspace_premium_rounded
+                      : Icons.quiz_rounded,
+                  size: 20,
+                ),
+                label: Text(
+                  isAllCompleted
+                      ? 'Retake Quiz (Passed 🏆)'
+                      : 'Take Assessment Quiz (10 Qs)',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onPressed: () {
+                  Get.to(
+                    () => TopicQuizScreen(
+                      roadmapTitle: widget.roadmapTitle,
+                      step: step,
+                      onQuizPassed: () {
+                        setState(() {
+                          _completedTopics = List<bool>.filled(
+                            widget.step.subtopics.length,
+                            true,
+                          );
+                        });
+                        progressController.saveProgress(
+                          progressKey,
+                          _completedTopics,
+                        );
+                        progressController.saveLastOpenedStep(
+                          widget.roadmapTitle,
+                          step.id,
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
             ),
           ),
-          onPressed: () {
-            if (!isAllCompleted) {
-              setState(() {
-                _completedTopics = List<bool>.filled(
-                  widget.step.subtopics.length,
-                  true,
-                );
-              });
-              progressController.saveProgress(progressKey, _completedTopics);
-              progressController.saveLastOpenedStep(
-                widget.roadmapTitle,
-                step.id,
-              );
-              AppSnackBar.show(
-                title: '🎉 Step Mastered!',
-                message: 'All topics for "${step.title}" are complete!',
-                type: SnackBarType.success,
-              );
-            } else {
-              Get.back();
-            }
-          },
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                isAllCompleted
-                    ? Icons.check_circle_rounded
-                    : Icons.done_all_rounded,
-                size: 22,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                isAllCompleted
-                    ? 'Step Mastered! Back to Roadmap'
-                    : 'Mark All Topics Completed',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -907,6 +933,51 @@ class _TopicsTab extends StatelessWidget {
             onTap: () => onToggle(index),
           );
         }),
+
+        // Assessment Test Requirement Lock Banner
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark
+                ? const Color(0xFF1E293B)
+                : AppColor.lightOrange.withValues(alpha: 0.7),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: AppColor.primary.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Text('🎯', style: TextStyle(fontSize: 28)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Test Required for Completion %',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimaryColor,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'To unlock completion percentage & streak credit, pass the 10-Question Test below with 8/10 or higher!',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: textSecondaryColor,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -1704,6 +1775,26 @@ class _NotesTab extends StatelessWidget {
                             ),
                           ),
                         ),
+                        // Export button
+                        GestureDetector(
+                          onTap: () async {
+                            await NoteExportService.exportSingleNoteAsPdf(note);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            margin: const EdgeInsets.only(left: 4),
+                            decoration: BoxDecoration(
+                              color: AppColor.primary.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.file_download_outlined,
+                              color: AppColor.primary,
+                              size: 15,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         // Edit button
                         GestureDetector(
                           onTap: () => onEditNote(note),

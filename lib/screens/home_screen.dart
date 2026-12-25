@@ -4,11 +4,13 @@ import 'package:dev_path/controller/progress_controller.dart';
 import 'package:dev_path/data/roadmap_step_data.dart';
 import 'package:dev_path/models/roadmap_model.dart';
 import 'package:dev_path/screens/roadmap_detail_screen.dart';
-import 'package:dev_path/screens/personal_ai_screen.dart';
+import 'package:dev_path/services/user_storage_service.dart';
 import 'package:dev_path/Widgets/roadmap_progress_widget.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
+import 'package:dev_path/screens/explore_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   final VoidCallback onExploreTap;
@@ -105,24 +107,72 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         actions: [
-          // Personal AI Chat Button
-
           // User Profile Avatar
           Padding(
             padding: EdgeInsets.only(right: horizontalPadding, left: 2.0),
-            child: CircleAvatar(
-              radius: 17,
-              backgroundColor: isDark
-                  ? const Color(0xFF1E293B)
-                  : AppColor.lightBlue,
-              child: Text(
-                userName.substring(0, 1).toUpperCase(),
-                style: TextStyle(
-                  color: isDark ? const Color(0xFF60A5FA) : AppColor.secondary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
+            child: Builder(
+              builder: (context) {
+                final avatarPath = user != null
+                    ? (UserStorageService.instance.read('profile_avatar') ??
+                        GetStorage().read('profileAvatar_${user.uid}'))
+                    : null;
+
+                if (avatarPath != null && avatarPath is String) {
+                  return Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : AppColor.border,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: ClipOval(
+                      child: Image.asset(
+                        avatarPath,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            CircleAvatar(
+                          radius: 17,
+                          backgroundColor: isDark
+                              ? const Color(0xFF1E293B)
+                              : AppColor.lightBlue,
+                          child: Text(
+                            userName.substring(0, 1).toUpperCase(),
+                            style: TextStyle(
+                              color: isDark
+                                  ? const Color(0xFF60A5FA)
+                                  : AppColor.secondary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                return CircleAvatar(
+                  radius: 17,
+                  backgroundColor: isDark
+                      ? const Color(0xFF1E293B)
+                      : AppColor.lightBlue,
+                  child: Text(
+                    userName.substring(0, 1).toUpperCase(),
+                    style: TextStyle(
+                      color: isDark
+                          ? const Color(0xFF60A5FA)
+                          : AppColor.secondary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -290,7 +340,7 @@ class HomeScreen extends StatelessWidget {
                           SizedBox(
                             width: screenWidth * 0.60,
                             child: const Text(
-                              'Master Flutter & Modern Development',
+                              'Choose your goal',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 19,
@@ -329,21 +379,13 @@ class HomeScreen extends StatelessWidget {
                               ),
                             ),
                             onPressed: () {
-                              final flutterRoadmap =
-                                  controller.roadmapList.isNotEmpty
-                                  ? controller.roadmapList.first
-                                  : null;
-                              Get.to(
-                                () => RoadmapDetailScreen(
-                                  roadmap: flutterRoadmap,
-                                ),
-                              );
+                              Get.to(() => ExploreScreen());
                             },
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  'Start Flutter Path',
+                                  'Start your journey',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,

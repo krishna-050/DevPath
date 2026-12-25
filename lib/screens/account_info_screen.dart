@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:dev_path/services/user_storage_service.dart';
 
 class AccountInfoScreen extends StatefulWidget {
   const AccountInfoScreen({super.key});
@@ -40,7 +41,8 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
     _isEmailVerified = user?.emailVerified ?? false;
 
     _avatarPath = user != null
-        ? _storage.read('profileAvatar_${user.uid}')
+        ? (UserStorageService.instance.read('profile_avatar') ??
+            _storage.read('profileAvatar_${user.uid}'))
         : null;
 
     final providerId = user?.providerData.isNotEmpty == true

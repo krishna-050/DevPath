@@ -198,23 +198,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               ),
                             ),
                           ),
-                        Container(
-                          margin: const EdgeInsets.only(right: 8),
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF1E293B)
-                                : AppColor.lightBlue,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.tune_rounded,
-                            color: isDark
-                                ? const Color(0xFF60A5FA)
-                                : AppColor.secondary,
-                            size: 16,
-                          ),
-                        ),
                       ],
                     ),
                     border: InputBorder.none,
@@ -240,10 +223,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
                   return InkWell(
                     onTap: () {
+                      if (selectedCategory == name) return;
                       setState(() {
                         selectedCategory = name;
                       });
                     },
+                    splashColor: Colors.transparent,
+                    highlightColor: Colors.transparent,
                     borderRadius: BorderRadius.circular(20),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),

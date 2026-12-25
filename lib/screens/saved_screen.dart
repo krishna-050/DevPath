@@ -42,13 +42,6 @@ class _SavedScreenState extends State<SavedScreen> {
             letterSpacing: -0.5,
           ),
         ),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.search_rounded, color: textPrimaryColor),
-            onPressed: () {},
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       body: SafeArea(
         child: Padding(

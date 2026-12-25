@@ -49,7 +49,7 @@ class _AppButtonLoaderState extends State<AppButtonLoader>
       height: widget.size,
       child: AnimatedBuilder(
         animation: _controller,
-        builder: (_, __) {
+        builder: (context, child) {
           return CircularProgressIndicator(
             value: null, // indeterminate
             strokeWidth: widget.strokeWidth,

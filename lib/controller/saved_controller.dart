@@ -1,17 +1,29 @@
 import 'package:dev_path/models/roadmap_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
+import 'package:dev_path/services/user_storage_service.dart';
 
 class SavedController extends GetxController {
-  final GetStorage box = GetStorage();
+  SavedController({UserStorageService? storage})
+    : box = storage ?? UserStorageService.instance;
+
+  final UserStorageService box;
 
   final RxList<RoadmapModel> savedRoadmaps = <RoadmapModel>[].obs;
 
   static const String savedKey = 'saved_roadmap_ids';
 
+  void resetForAccountChange() => savedRoadmaps.clear();
+
   // Load saved roadmaps from local storage
   void loadSavedRoadmaps(List<RoadmapModel> allRoadmaps) {
+    debugPrint(
+      '[SavedController] loadSavedRoadmaps() '
+      'activeUid=${box.activeUid?.substring(0, 8)}… '
+      'isActive=${box.isActive}',
+    );
     final List<dynamic> savedIds = box.read(savedKey) ?? [];
+    debugPrint('[SavedController] Loaded ${savedIds.length} saved roadmap id(s).');
 
     final savedList = allRoadmaps
         .where((roadmap) => savedIds.contains(roadmap.id))
@@ -23,7 +35,12 @@ class SavedController extends GetxController {
   // Save roadmap IDs to local storage
   void saveToStorage() {
     final savedIds = savedRoadmaps.map((roadmap) => roadmap.id).toList();
-
+    debugPrint(
+      '[SavedController] saveToStorage() '
+      'activeUid=${box.activeUid?.substring(0, 8)}… '
+      'isActive=${box.isActive} '
+      'count=${savedIds.length}',
+    );
     box.write(savedKey, savedIds);
   }
 

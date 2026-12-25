@@ -6,6 +6,9 @@ class AppTheme {
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    hoverColor: Colors.transparent,
     scaffoldBackgroundColor: AppColor.background,
     colorScheme: const ColorScheme.light(
       primary: AppColor.primary,
@@ -64,6 +67,9 @@ class AppTheme {
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    hoverColor: Colors.transparent,
     scaffoldBackgroundColor: AppColor.darkBackground,
     colorScheme: const ColorScheme.dark(
       primary: AppColor.primary,

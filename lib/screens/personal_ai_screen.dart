@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:dev_path/Widgets/app_snackbar.dart';
 import 'package:dev_path/controller/ai_controller.dart';
 import 'package:dev_path/models/chat_message.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PersonalAiScreen extends StatefulWidget {
   const PersonalAiScreen({super.key});
@@ -18,19 +22,18 @@ class _PersonalAiScreenState extends State<PersonalAiScreen>
   final ScrollController _scrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
 
-  // ── Use existing controller; create only if not yet registered ──
+  // ── Use existing controller; create permanent so state stays active ──
   final AiController aiController = Get.isRegistered<AiController>()
       ? Get.find<AiController>()
-      : Get.put(AiController());
+      : Get.put(AiController(), permanent: true);
 
   late final AnimationController _dotAnimController;
 
   final List<String> _quickPrompts = [
-    'Explain Flutter StatefulWidget',
+    'what is difference between java and c++',
     'Create a TODO app in Flutter',
-    'Interview questions for Flutter',
-    'What is GetX?',
-    'Best learning roadmap',
+    'Interview questions for java',
+    'What is git',
     'Career guidance',
   ];
 
@@ -55,8 +58,11 @@ class _PersonalAiScreenState extends State<PersonalAiScreen>
   // ── Delegate to existing AiController – no business logic here ──
   Future<void> _sendMessage([String? customText]) async {
     final query = (customText ?? _textController.text).trim();
+
     if (query.isEmpty || aiController.isTyping.value) return;
+
     _textController.clear();
+
     final future = aiController.sendMessage(query);
     _scrollToBottom();
     await future;
@@ -218,13 +224,6 @@ class _PersonalAiScreenState extends State<PersonalAiScreen>
     final subtitleColor = isDark
         ? const Color(0xFF93C5FD)
         : const Color(0xFF2563EB);
-    final proBgColor = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFFEF3C7);
-    final proBorderColor = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFFDE68A);
-    final proTextColor = const Color(0xFFD97706);
     final menuIconColor = isDark ? Colors.white70 : textSecondary;
 
     return PreferredSize(
@@ -326,32 +325,37 @@ class _PersonalAiScreenState extends State<PersonalAiScreen>
                   ],
                 ),
                 const Spacer(),
-                // Pro badge
+                // Online status indicator
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: proBgColor,
+                    color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.2 : 0.1),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: proBorderColor),
+                    border: Border.all(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.workspace_premium_rounded,
-                        color: proTextColor,
-                        size: 15,
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF10B981),
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Pro',
+                      const SizedBox(width: 5),
+                      const Text(
+                        'Online',
                         style: TextStyle(
-                          color: proTextColor,
+                          color: Color(0xFF059669),
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 11.5,
                         ),
                       ),
                     ],
@@ -707,18 +711,58 @@ class _PersonalAiScreenState extends State<PersonalAiScreen>
                     ? CrossAxisAlignment.end
                     : CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    message.text,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.45,
-                      color: isUser ? Colors.white : textPrimary,
+                  if (isUser)
+                    Text(
+                      message.text,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        height: 1.45,
+                        color: Colors.white,
+                      ),
+                    )
+                  else
+                    _buildAiMarkdownContent(
+                      message.text,
+                      isDark,
+                      textPrimary,
+                      textSecondary,
                     ),
-                  ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 6),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (!isUser) ...[
+                        GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: message.text));
+                            AppSnackBar.show(
+                              title: 'Copied',
+                              message: 'Response copied to clipboard',
+                              duration: const Duration(seconds: 1),
+                              type: SnackBarType.info,
+                            );
+                          },
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.copy_rounded,
+                                size: 12,
+                                color: textSecondary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Copy',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
                       Text(
                         timeStr,
                         style: TextStyle(
@@ -882,148 +926,183 @@ class _PersonalAiScreenState extends State<PersonalAiScreen>
     Color textSecondary,
     Color borderColor,
   ) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // ── Text field row ─────────────────────────────────────────────────
-        Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-          decoration: BoxDecoration(
-            color: surfaceColor,
-            border: Border(top: BorderSide(color: borderColor)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.attach_file_rounded, color: textSecondary, size: 22),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Container(
-                  constraints: const BoxConstraints(maxHeight: 120),
-                  decoration: BoxDecoration(
-                    color: inputBg,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: borderColor),
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        border: Border(top: BorderSide(color: borderColor)),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              constraints: const BoxConstraints(maxHeight: 120),
+              decoration: BoxDecoration(
+                color: inputBg,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: borderColor),
+              ),
+              child: TextField(
+                controller: _textController,
+                focusNode: _focusNode,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _sendMessage(),
+                style: TextStyle(fontSize: 14, color: textPrimary),
+                maxLines: null,
+                decoration: InputDecoration(
+                  hintText: 'Ask something...',
+                  hintStyle: TextStyle(
+                    fontSize: 13.5,
+                    color: textSecondary,
                   ),
-                  child: TextField(
-                    controller: _textController,
-                    focusNode: _focusNode,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _sendMessage(),
-                    style: TextStyle(fontSize: 14, color: textPrimary),
-                    maxLines: null,
-                    decoration: InputDecoration(
-                      hintText: 'Ask something...',
-                      hintStyle: TextStyle(
-                        fontSize: 13.5,
-                        color: textSecondary,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                    ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
                   ),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                 ),
               ),
-              const SizedBox(width: 8),
-              // Send button (Pure Blue Gradient)
-              GestureDetector(
-                onTap: () => _sendMessage(),
-                child: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF1E40AF),
-                        Color(0xFF2563EB),
-                        Color(0xFF3B82F6),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.45),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.send_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          // Send button (Pure Blue Gradient)
+          GestureDetector(
+            onTap: () => _sendMessage(),
+            child: Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF1E40AF),
+                    Color(0xFF2563EB),
+                    Color(0xFF3B82F6),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2563EB).withValues(alpha: 0.45),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-            ],
+              child: const Icon(
+                Icons.send_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
           ),
-        ),
-
-        // ── Shortcut row ───────────────────────────────────────────────────
-        Container(
-          color: surfaceColor,
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
-          child: Row(
-            children: [
-              _shortcutButton(
-                icon: Icons.add_circle_rounded,
-                label: 'New Chat',
-                iconColor: const Color(0xFF2563EB),
-                onTap: aiController.clearChat,
-              ),
-              Container(width: 1, height: 32, color: borderColor),
-              _shortcutButton(
-                icon: Icons.history_rounded,
-                label: 'Chat History',
-                iconColor: const Color(0xFF0284C7),
-                onTap: () {},
-              ),
-              Container(width: 1, height: 32, color: borderColor),
-              _shortcutButton(
-                icon: Icons.menu_book_rounded,
-                label: 'Learning Hub',
-                iconColor: const Color(0xFF059669),
-                onTap: () {},
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _shortcutButton({
-    required IconData icon,
-    required String label,
-    required Color iconColor,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: iconColor),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ],
+  // ─────────────────────────────────────────────────────────────────────────
+  // Rich AI Markdown Formatting with Custom Code Blocks
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Widget _buildAiMarkdownContent(
+    String data,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    final codeBg = isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B);
+    final inlineCodeBg = isDark
+        ? const Color(0xFF334155).withValues(alpha: 0.6)
+        : const Color(0xFFDBEAFE);
+    final inlineCodeText = isDark
+        ? const Color(0xFF93C5FD)
+        : const Color(0xFF1E40AF);
+
+    return MarkdownBody(
+      data: data,
+      selectable: false,
+      onTapLink: (text, href, title) {
+        if (href != null && href.isNotEmpty) {
+          final uri = Uri.tryParse(href);
+          if (uri != null) {
+            launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        }
+      },
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          fontSize: 14.5,
+          height: 1.5,
+          color: textPrimary,
+        ),
+        h1: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+          height: 1.6,
+        ),
+        h2: TextStyle(
+          fontSize: 16.5,
+          fontWeight: FontWeight.w700,
+          color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB),
+          height: 1.5,
+        ),
+        h3: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: textPrimary,
+          height: 1.45,
+        ),
+        strong: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: textPrimary,
+        ),
+        em: TextStyle(
+          fontStyle: FontStyle.italic,
+          color: textPrimary,
+        ),
+        listBullet: TextStyle(
+          fontSize: 14,
+          color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+          fontWeight: FontWeight.bold,
+        ),
+        code: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 12.5,
+          backgroundColor: inlineCodeBg,
+          color: inlineCodeText,
+          fontWeight: FontWeight.w600,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: codeBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: const Color(0xFF334155),
+            width: 1,
           ),
+        ),
+        codeblockPadding: const EdgeInsets.all(12),
+        blockquote: TextStyle(
+          fontSize: 13.5,
+          fontStyle: FontStyle.italic,
+          color: textSecondary,
+        ),
+        blockquoteDecoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF1E293B)
+              : const Color(0xFFEFF6FF),
+          borderRadius: BorderRadius.circular(8),
+          border: const Border(
+            left: BorderSide(color: Color(0xFF3B82F6), width: 3.5),
+          ),
+        ),
+        blockquotePadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 8,
         ),
       ),
     );

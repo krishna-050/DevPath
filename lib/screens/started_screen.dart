@@ -1,6 +1,5 @@
 import 'package:dev_path/app/theme/app_color.dart';
 import 'package:dev_path/screens/login_screen.dart';
-import 'package:dev_path/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
